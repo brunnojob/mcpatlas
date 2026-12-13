@@ -58,7 +58,8 @@ async function readSse(response: Response, handle: (event: string, data: string)
   try {
     for await (const line of lines) {
       if (!line) {
-        if (chunks.length && handle(event, chunks.join('\n'))) return true
+        const data = chunks.join('\n')
+        if (data.trim() && handle(event, data)) return true
         event = 'message'
         chunks = []
         size = 0

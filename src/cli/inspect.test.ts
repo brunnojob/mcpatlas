@@ -81,7 +81,7 @@ it.each(['http', 'sse'])('inspects a local %s endpoint and closes the session', 
       events!.write(`event: message\ndata: ${rpc}\n\n`)
       response.writeHead(202).end()
     } else if (method === 'tools/list') {
-      response.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(`data: ${rpc}\r\n\r\n`)
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(`id: start\r\ndata:\r\n\r\ndata: ${rpc}\r\n\r\n`)
     } else {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Mcp-Session-Id': 'atlas-test' }).end(rpc)
     }
