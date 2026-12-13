@@ -20,3 +20,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Test CLI fixture exit codes
+        run: |
+          node ./bin/mcpatlas.js check test/fixtures
+          status=0
+          node ./bin/mcpatlas.js check test/fixtures/unsafe.json --json || status=$?
+          test "$status" -eq 1
+      - name: Test the composite action
+        uses: ./
+        with:
+          path: test/fixtures/.vscode

@@ -1,0 +1,40 @@
+name: MCPAtlas
+description: Audit MCP configurations for inline secrets and risky settings
+branding:
+  icon: shield
+  color: green
+inputs:
+  path:
+    description: File or directory relative to the caller's checkout
+    default: '.'
+  fail-on-warning:
+    description: Fail on warnings as well as critical findings
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Build MCPAtlas CLI
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci --include=dev
+        npm run build:cli
+    - name: Audit configurations
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        MCPATLAS_ACTION_DIR: ${{ github.action_path }}
+        MCPATLAS_SCAN_PATH: ${{ inputs.path }}
+        MCPATLAS_FAIL_ON_WARNING: ${{ inputs.fail-on-warning }}
+      run: |
+        set -o pipefail
+        options=()
+        case "$MCPATLAS_FAIL_ON_WARNING" in
+          true) options+=(--fail-on-warning) ;;
+          false) ;;
+          *) echo 'MCPAtlas | fail-on-warning must be true or false'; exit 2 ;;
+        esac
+        node "$MCPATLAS_ACTION_DIR/bin/mcpatlas.js" check "${options[@]}" -- "$MCPATLAS_SCAN_PATH" 2>&1 | sed 's/^/MCPAtlas | /'

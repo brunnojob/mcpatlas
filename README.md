@@ -1,76 +1,87 @@
 # MCPAtlas
 
-MCPAtlas is a local-first tool for translating Model Context Protocol (MCP) configurations, auditing configuration security, mapping server topology, and scaffolding stdio servers. The interface opens in English and includes a Brazilian Portuguese language switch.
+MCPAtlas translates and audits Model Context Protocol (MCP) configurations, maps server topology, and scaffolds stdio servers. The local web interface starts in English and also supports Brazilian Portuguese. The web app and CLI share the parser and auditor and process configuration locally.
 
-## Run locally
+## Web interface
 
-Use Node.js 22.12 or later.
+With Node.js 22.12 or later, run:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-The terminal prints the development URL. Use `npm run build` to generate `dist/` and `npm run preview` to review the production build. Deploy the contents of `dist/` to any static host.
+Paste or upload a configuration, choose a target client, and review the diff before copying. Use the audit to locate exposed secrets and risky settings. Select a node in the topology to edit its variables, toggle the server, or copy its individual configuration. Workspaces, audit snapshots, and agent profiles live in IndexedDB with localStorage fallback. JSON backups retain configuration text, including any secrets still stored in it.
 
-## What you can do
+Under **Server scaffold**, choose TypeScript (MCP SDK) or Python (FastMCP). The browser downloads a ZIP with source, dependencies, a README, and the selected client's config snippet. The Python project requires Python 3.10 or later and includes both `pyproject.toml` and `requirements.txt`.
 
-- **Translate.** Paste or upload JSON, JSONC, or TOML, choose a destination client, and copy the generated configuration. The side-by-side diff identifies inserted and removed lines and lists client-specific changes. When the same JSON schema belongs to several clients, select the source manually if client-specific settings matter.
-- **Audit.** Inspect inline credential patterns, shell commands, relative paths, unpinned `npx` packages, broad permissions, remote HTTP endpoints, and schema errors. Findings link to the affected source line. The score starts at 100 and deducts 15 for each critical finding and 7 for each warning. Syntax and root errors leave the score unavailable.
-- **Sanitize.** Replace detected credential values with client-appropriate references, including masked VS Code inputs and native Codex environment header references when applicable. The resulting placeholders still need values in the client environment or its input prompt. Review mixed or unsupported placeholders before use.
-- **Map.** Select a server on the topology canvas to inspect its transport, health, environment, and declared tool permissions. Edit variables, toggle the server, sanitize its values, or copy a configuration containing only that server. The map uses declarations in the file and performs no tool discovery.
-- **Scaffold.** Download a TypeScript stdio server project with a typed echo tool, build scripts, and a configuration for the chosen client. The generated project uses the official MCP TypeScript SDK and runs separately from MCPAtlas.
-- **Save and restore.** Workspaces and agent profiles save automatically. To retain an audit in the history, select **Save audit snapshot** on the audit screen. Export or import a versioned JSON backup with **Backup**.
+To deploy the app, run `npm run build` and serve the generated `dist/` directory with any static host. The app needs no backend, account, or OAuth.
 
-## Client formats
+## CLI
 
-| Client | Format and root | Suggested destination |
-| --- | --- | --- |
-| Claude Desktop | JSON `mcpServers` | `claude_desktop_config.json` |
-| Claude Code | JSON `mcpServers` | `~/.claude.json` for user-scoped or `.mcp.json` for project-scoped configuration |
-| Cursor | JSON `mcpServers` | `.cursor/mcp.json` |
-| VS Code / GitHub Copilot | JSONC `servers` plus optional `inputs` | `.vscode/mcp.json` |
-| Windsurf | JSON `mcpServers` | `~/.codeium/windsurf/mcp_config.json` |
-| Cline | JSON `mcpServers` | `cline_mcp_settings.json` opened through Cline settings |
-| Roo Code | JSON `mcpServers` | `.roo/mcp.json` |
-| Codex CLI | TOML `mcp_servers` | `~/.codex/config.toml` |
-| Gemini CLI | JSON `mcpServers` | `~/.gemini/settings.json` |
-
-Generated output contains the translated MCP section. Merge it with your destination file if that file already has unrelated settings. Same-client conversions preserve unrelated root settings. Comments and formatting can change when parsing and rewriting.
-
-Remote servers need a supported remote connector or stdio bridge in Claude Desktop. Codex uses Streamable HTTP for remote MCP. Verify that a legacy SSE endpoint also supports Streamable HTTP before using it with Codex. The diff identifies permissions and other settings that could not be carried to the destination. Disabled servers are omitted from complete output when the target lacks a supported disabled setting.
-
-## Example workspaces
-
-1. **Full-Stack Dev Stack** contains GitHub, Postgres, Filesystem, and Playwright. It includes a synthetic inline GitHub token to demonstrate the auditor.
-2. **Multi-Agent Cursor + Codex Setup** converts a Cursor JSON config with stdio and HTTP servers to Codex TOML.
-3. **Minimal Local-First Setup** contains SQLite, Fetch, and Memory.
-
-Examples are editable snippets. Server packages, paths, credentials, and remote endpoints belong to the client environment. The remote example uses a reserved example domain.
-
-## Privacy and security
-
-Parsing, conversion, audit, topology, and scaffolding run entirely in the browser. The app has no backend, account, OAuth, telemetry, or external runtime asset dependencies. MCPAtlas never starts an MCP process or connects to a configured endpoint.
-
-Workspaces, snapshots, and profiles are stored in IndexedDB with automatic localStorage fallback. Browser storage is scoped to the app origin. Backup exports include configuration text, so they may include credentials present in workspaces or saved snapshots. Sanitizing a workspace does not alter earlier snapshots. Clear site data to remove the local database and fallback data.
-
-Secret findings are heuristic. Rotate real credentials that have been disclosed. URL user information and permission risks receive separate findings with remediation guidance.
-
-## Development
+The commands below use the public npm package. Until it is published, build a checkout with `npm ci && npm run build` and invoke `node ./bin/mcpatlas.js` in place of `npx mcpatlas`. To package a checkout for local installation, run `npm pack`.
 
 ```sh
+npx mcpatlas
+npx mcpatlas ui --no-open --port 4173
+npx mcpatlas check
+npx mcpatlas check .vscode/mcp.json --json
+npx mcpatlas check .cursor/mcp.json --fix
+npx mcpatlas convert .cursor/mcp.json --to codex --out candidate-config.toml
+npx mcpatlas convert .zed/settings.json --to continue
+```
+
+- **`ui`** serves the compiled interface on the loopback address and opens the browser by default. The default port is 4173, with automatic fallback if it is busy. Use `--port 0` to ask the OS for a free port.
+- **`check [path]`** scans a configuration file or searches a directory for recognized configuration filenames, including `.cursor/mcp.json`, `.vscode/mcp.json`, `claude_desktop_config.json`, `.codex/config.toml`, `mcp.json`, and Continue blocks. It reports scores and source positions without displaying detected secret values. Exit status is 0 with no blocking findings, 1 for critical findings, and 2 for usage or I/O errors. `--fail-on-warning` also makes warnings blocking.
+- **`check --json`** prints a machine-readable report, including counts and file findings. A score of `null` means the input could not be scored. **`--fix`** rewrites valid files containing recognized secrets with client-appropriate references and audits the saved result. Rewrites may change formatting or remove comments. Set the referenced values in the client environment or secret store.
+- **`convert <file> --to <client>`** writes converted config to stdout and sends compatibility notes to stderr. `--out <file>` writes a new file and protects existing files from overwrite. Merge generated content with any existing destination settings.
+
+| Client | CLI ID | Suggested path |
+| --- | --- | --- |
+| Claude Desktop | `claude` | `claude_desktop_config.json` |
+| Claude Code | `claude-code` | `~/.claude.json` or `.mcp.json` |
+| Cursor | `cursor` | `.cursor/mcp.json` |
+| VS Code / Copilot | `vscode` | `.vscode/mcp.json` |
+| Windsurf | `windsurf` | `~/.codeium/windsurf/mcp_config.json` |
+| Cline | `cline` | `cline_mcp_settings.json` |
+| Roo Code | `roo` | `.roo/mcp.json` |
+| Codex CLI | `codex` | `~/.codex/config.toml` |
+| Gemini CLI | `gemini` | `~/.gemini/settings.json` |
+| Zed | `zed` | `.zed/settings.json` |
+| Continue | `continue` | `.continue/mcpServers/mcp.yaml` |
+
+Shared JSON structures can be ambiguous. Use the source selector in the web interface to override detection. Claude Desktop remote servers require a compatible connector or bridge. Codex expects Streamable HTTP for remote MCP. The diff and CLI notes identify settings that need manual review.
+
+## GitHub Action
+
+Add this workflow to a project that stores MCP configs in Git. The action scans the caller's checkout with the MCPAtlas CLI. It blocks critical findings and warnings by default. Set `fail-on-warning: 'false'` to block critical findings only.
+
+```yaml
+name: MCP security
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: brunnojob/mcpatlas@main
+        with:
+          path: '.'
+          fail-on-warning: 'true'
+```
+
+## Contributing
+
+```sh
+npm ci
 npm run typecheck
 npm test
 npm run build
+node ./bin/mcpatlas.js check test/fixtures
 ```
 
-- `src/lib/mcp-translator.ts` parses, validates, normalizes, and serializes client configurations.
-- `src/lib/mcp-auditor.ts` handles static findings, health scoring, and sanitization.
-- `src/lib/storage.ts` owns persistence and backup validation.
-- `src/Topology.tsx` renders the SVG-backed topology and server inspector.
-- `src/lib/scaffold.ts` generates the downloadable server project.
-- `src/i18n.ts` contains both interface translations.
+Use synthetic values in fixtures. Findings are heuristic, and sanitizing a file does not rotate previously disclosed credentials or change saved snapshots. MCPAtlas only inspects configuration and does not execute server commands or connect to configured endpoints.
 
-Contributions are welcome. Include a minimal configuration fixture when reporting conversion issues and replace any actual credentials with synthetic values. Run the three checks above before submitting a change.
-
-Licensed under the [MIT License](LICENSE).
+[MIT License](LICENSE)

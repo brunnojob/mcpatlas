@@ -21,7 +21,7 @@ interface Secret {
 }
 const patterns = /(?:sk-(?:proj-|ant-)?[a-z\d_-]{12,}|gh[pousr]_[a-z\d]{16,}|github_pat_[a-z\d_]{16,}|xox[baprs]-[a-z\d-]{12,}|AIza[a-z\d_-]{30,}|AKIA[A-Z0-9]{16}|eyJ[a-z\d_-]+\.[a-z\d_-]+\.[a-z\d_-]+)/gi
 const credential = /(?:pass(?:word|wd|phrase)?|secret|token|credential|(?:api|private|access)[_-]?key|authorization|auth[_-]?key)/i
-const placeholder = /^(?:\$\{[^}]+\}|\$[A-Z_][\w]*|\$env:[\w]+|<[^>]+>|\*{3,}|\[redacted\])$/i
+const placeholder = /^(?:\$\{\{\s*secrets\.[\w.-]+\s*\}\}|\$\{[^}]+\}|\$[A-Z_][\w]*|\$env:[\w]+|<[^>]+>|\*{3,}|\[redacted\])$/i
 const explicitPlaceholder = /^(?:(?:your|example|replace[_ -]?me|placeholder|dummy|changeme|redacted)(?:[_ -].*)?)$/i
 
 function namesFor(value: string, fallback: string) {
@@ -100,7 +100,7 @@ export function audit(model: Model): { score: number | null; findings: Finding[]
   return { score: model.issues.some(issue => issue.code === 'syntax' || issue.code === 'root') ? null : Math.max(0, score), findings: ranked }
 }
 
-export function sanitize(model: Model, only?: string, reserved: string[] = []): { output: string; count: number } {
+export function sanitize(model: Model, only?: string, reserved: string[] = [], strategy: 'prompt' | 'environment' = 'prompt'): { output: string; count: number } {
   const root = configRoot(model)
   const input = model.raw[root]
   if (!input || typeof input !== 'object') return { output: '', count: 0 }
@@ -108,7 +108,8 @@ export function sanitize(model: Model, only?: string, reserved: string[] = []): 
   const inputs = Array.isArray(model.raw.inputs) ? [...model.raw.inputs] : []
   const names = new Set<string>([...reserved, ...inputs.flatMap(item => typeof item?.id === 'string' ? [item.id] : [])])
   const assigned = new Map<string, string>()
-  const marker = (name: string) => model.client === 'vscode' ? '${input:' + name.toLowerCase() + '}' : model.client === 'cursor' || model.client === 'windsurf' ? '${env:' + name + '}' : '${' + name + '}'
+  const usesPrompt = model.client === 'vscode' && strategy === 'prompt'
+  const marker = (name: string) => usesPrompt ? '${input:' + name.toLowerCase() + '}' : ['cursor', 'windsurf', 'vscode'].includes(model.client) ? '${env:' + name + '}' : model.client === 'continue' ? '${{ secrets.' + name + ' }}' : '${' + name + '}'
   let count = 0
   for (const server of model.servers) {
     if (only !== undefined && server.name !== only) continue
@@ -134,13 +135,13 @@ export function sanitize(model: Model, only?: string, reserved: string[] = []): 
         }
         let name = assigned.get(literal)
         if (!name) {
-          name = model.client === 'vscode' ? item.name.toLowerCase() : item.name
+          name = usesPrompt ? item.name.toLowerCase() : item.name
           const base = name
           let suffix = 2
           while (names.has(name)) name = `${base}_${suffix++}`
           names.add(name)
           assigned.set(literal, name)
-          if (model.client === 'vscode') inputs.push({ id: name, type: 'promptString', description: item.name, password: true })
+          if (usesPrompt) inputs.push({ id: name, type: 'promptString', description: item.name, password: true })
         }
         updated = updated.slice(0, item.start) + marker(name) + updated.slice(item.end)
         count++

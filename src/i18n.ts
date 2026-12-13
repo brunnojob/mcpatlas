@@ -17,8 +17,9 @@ export const dictionary = {
     none: 'None declared', disabled: 'Disabled', enabled: 'Enabled', enable: 'Enable', disable: 'Disable', saveEnv: 'Save variables', copyServer: 'Copy server', envHelp: 'Enter one NAME=value pair per line.', invalidEnv: 'Use unique variable names and one NAME=value pair per line.', envSaved: 'Environment variables updated.',
     profileIntro: 'Save a client as a reusable agent profile.', profileName: 'Profile name', addProfile: 'Add profile', useProfile: 'Use in workspace', noProfiles: 'No agent profiles yet.', profileSaved: 'Profile saved.',
     workspaceIntro: 'Manage your browser-local configurations.', workspaceName: 'Workspace name', untitled: 'Untitled workspace', cancel: 'Cancel', save: 'Save', close: 'Close', confirmDelete: 'Delete this saved item?', confirmImport: 'Replace the current local data with this backup?',
-    scaffoldIntro: 'Generate a TypeScript MCP server with a single stdio tool.', serverName: 'Server package name', toolName: 'Tool name', invalidScaffold: 'Use lowercase letters, numbers, and hyphens. Start with a letter.', scaffoldFiles: 'Generated files', download: 'Download project', targetConfig: 'Client config', scaffoldPath: 'Absolute path to the generated server', scaffoldHelp: 'Extract the project, run npm install and npm run build, then add the client config.', unsupported: 'Client-specific settings require review.', menu: 'Toggle navigation',
-    invalidConversion: 'Fix the source errors to enable a valid conversion.', noTools: 'No tools declared', restore: 'Restore as workspace', extensions: 'JSON, JSONC or TOML',
+    scaffoldLanguage: 'Server language', scaffoldInterpreter: 'Python interpreter path', scaffoldPythonHelp: 'Extract the project, create a virtual environment, and install the requirements before adding the client config.',
+    scaffoldIntro: 'Generate a TypeScript or Python MCP server with a single stdio tool.', serverName: 'Server package name', toolName: 'Tool name', invalidScaffold: 'Use lowercase letters, numbers, and hyphens. Start with a letter.', scaffoldFiles: 'Generated files', download: 'Download project', targetConfig: 'Client config', scaffoldPath: 'Absolute path to the generated server', scaffoldHelp: 'Extract the project, run npm install and npm run build, then add the client config.', unsupported: 'Client-specific settings require review.', menu: 'Toggle navigation',
+    invalidConversion: 'Fix the source errors to enable a valid conversion.', noTools: 'No tools declared', restore: 'Restore as workspace', extensions: 'JSON, JSONC, TOML, or YAML',
   },
   pt: {
     workspace: 'Área de trabalho', library: 'Biblioteca', translator: 'Tradutor', audit: 'Auditoria de segurança', topology: 'Mapa de topologia', scaffold: 'Gerador de servidor',
@@ -35,8 +36,9 @@ export const dictionary = {
     none: 'Nenhuma declarada', disabled: 'Desativado', enabled: 'Ativado', enable: 'Ativar', disable: 'Desativar', saveEnv: 'Salvar variáveis', copyServer: 'Copiar servidor', envHelp: 'Use um par NOME=valor por linha.', invalidEnv: 'Use nomes únicos e um par NOME=valor por linha.', envSaved: 'Variáveis de ambiente atualizadas.',
     profileIntro: 'Salve um cliente como perfil reutilizável.', profileName: 'Nome do perfil', addProfile: 'Adicionar perfil', useProfile: 'Usar no workspace', noProfiles: 'Ainda não há perfis de agente.', profileSaved: 'Perfil salvo.',
     workspaceIntro: 'Gerencie as configurações salvas no navegador.', workspaceName: 'Nome do workspace', untitled: 'Workspace sem título', cancel: 'Cancelar', save: 'Salvar', close: 'Fechar', confirmDelete: 'Excluir este item salvo?', confirmImport: 'Substituir os dados locais pelo conteúdo deste backup?',
-    scaffoldIntro: 'Gere um servidor MCP em TypeScript com uma ferramenta stdio.', serverName: 'Nome do pacote do servidor', toolName: 'Nome da ferramenta', invalidScaffold: 'Use letras minúsculas, números e hífens. Comece com uma letra.', scaffoldFiles: 'Arquivos gerados', download: 'Baixar projeto', targetConfig: 'Configuração do cliente', scaffoldPath: 'Caminho absoluto do servidor gerado', scaffoldHelp: 'Extraia o projeto, execute npm install e npm run build e adicione a configuração ao cliente.', unsupported: 'Revise as opções específicas do cliente.', menu: 'Alternar navegação',
-    invalidConversion: 'Corrija os erros na origem para gerar uma conversão válida.', noTools: 'Nenhuma ferramenta declarada', restore: 'Restaurar como workspace', extensions: 'JSON, JSONC ou TOML',
+    scaffoldLanguage: 'Linguagem do servidor', scaffoldInterpreter: 'Caminho do interpretador Python', scaffoldPythonHelp: 'Extraia o projeto, crie um ambiente virtual e instale as dependências antes de adicionar a configuração ao cliente.',
+    scaffoldIntro: 'Gere um servidor MCP em TypeScript ou Python com uma ferramenta stdio.', serverName: 'Nome do pacote do servidor', toolName: 'Nome da ferramenta', invalidScaffold: 'Use letras minúsculas, números e hífens. Comece com uma letra.', scaffoldFiles: 'Arquivos gerados', download: 'Baixar projeto', targetConfig: 'Configuração do cliente', scaffoldPath: 'Caminho absoluto do servidor gerado', scaffoldHelp: 'Extraia o projeto, execute npm install e npm run build e adicione a configuração ao cliente.', unsupported: 'Revise as opções específicas do cliente.', menu: 'Alternar navegação',
+    invalidConversion: 'Corrija os erros na origem para gerar uma conversão válida.', noTools: 'Nenhuma ferramenta declarada', restore: 'Restaurar como workspace', extensions: 'JSON, JSONC, TOML ou YAML',
   },
 } as const
 
@@ -61,6 +63,7 @@ export const findingText: Record<AuditCode, [string, string, string, string]> = 
 }
 export const noteText: Record<Note['code'], [string, string]> = {
   root: ['Root key renamed', 'Chave raiz renomeada'],
+  yaml: ['Converted Continue YAML', 'Conversão de YAML do Continue'],
   toml: ['Switched between JSON and TOML', 'Conversão entre JSON e TOML'],
   inputs: ['Secret references use VS Code inputs', 'Referências usam inputs do VS Code'],
   desktop: ['Claude Desktop requires a compatible remote connector or stdio bridge for remote servers.', 'O Claude Desktop exige conector remoto compatível ou ponte stdio para servidores remotos.'],

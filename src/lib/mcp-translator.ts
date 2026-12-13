@@ -1,5 +1,6 @@
 import { findNodeAtLocation, parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser'
 import { parse, stringify } from 'smol-toml'
+import { isNode, parseDocument, stringify as stringifyYaml } from 'yaml'
 
 export const clients = {
   claude: { label: 'Claude Desktop', short: 'Claude', path: 'claude_desktop_config.json', root: 'mcpServers' },
@@ -10,6 +11,8 @@ export const clients = {
   cline: { label: 'Cline', short: 'Cline', path: 'cline_mcp_settings.json', root: 'mcpServers' },
   roo: { label: 'Roo Code', short: 'Roo Code', path: '.roo/mcp.json', root: 'mcpServers' },
   codex: { label: 'Codex CLI', short: 'Codex', path: '~/.codex/config.toml', root: 'mcp_servers' },
+  zed: { label: 'Zed', short: 'Zed', path: '.zed/settings.json', root: 'context_servers' },
+  continue: { label: 'Continue', short: 'Continue', path: '.continue/mcpServers/mcp.yaml', root: 'mcpServers' },
   gemini: { label: 'Gemini CLI', short: 'Gemini', path: '~/.gemini/settings.json', root: 'mcpServers' },
 } as const
 export type Client = keyof typeof clients
@@ -42,7 +45,7 @@ export interface Model {
   issues: SchemaIssue[]
   locate: (path: Path) => { line: number; column: number }
 }
-export interface Note { code: 'root' | 'toml' | 'inputs' | 'desktop' | 'sse' | 'permissions' | 'disabled' | 'placeholders' | 'fields'; server?: string; detail?: string }
+export interface Note { code: 'root' | 'toml' | 'yaml' | 'inputs' | 'desktop' | 'sse' | 'permissions' | 'disabled' | 'placeholders' | 'fields'; server?: string; detail?: string }
 
 export const isRecord = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
 const owns = (row: Row, key: string) => Object.hasOwn(row, key)
@@ -50,29 +53,48 @@ const strings = (value: unknown): string[] => Array.isArray(value) ? value.filte
 const map = (value: unknown): Record<string, string> => Object.fromEntries(isRecord(value) ? Object.entries(value).filter((item): item is [string, string] => typeof item[1] === 'string') : [])
 const string = (value: unknown) => typeof value === 'string' ? value : undefined
 const disabledField = (client: Client) => ['roo', 'cline', 'windsurf'].includes(client)
-const variables = /\$\{(?:env:|env\.|input:)?([a-zA-Z_][\w.-]*)\}|\$env:([a-zA-Z_][\w.-]*)|\$([A-Z_][A-Z0-9_]*)\b/g
+const variables = /\$\{\{\s*secrets\.([A-Za-z_][\w.-]*)\s*\}\}|\$\{(?:env:|env\.|input:)?([a-zA-Z_][\w.-]*)\}|\$env:([a-zA-Z_][\w.-]*)|\$([A-Z_][A-Z0-9_]*)\b/g
 export const requiredVariables = (server: Server) => Array.from(new Set([
   ...Object.keys(server.env), ...strings(server.raw.env_vars), ...Object.values(map(server.raw.env_http_headers)),
   ...(typeof server.raw.bearer_token_env_var === 'string' ? [server.raw.bearer_token_env_var] : []),
   ...[...Object.values(server.env), ...server.args, ...Object.values(server.headers), server.url ?? ''].flatMap(
-    value => Array.from(value.matchAll(variables), match => match[1] ?? match[2] ?? match[3])),
+    value => Array.from(value.matchAll(variables), match => match[1] ?? match[2] ?? match[3] ?? match[4])),
 ]))
-export const emptyConfig = (client: Client) => client === 'codex' ? '[mcp_servers]\n' : JSON.stringify({ [clients[client].root]: {} }, null, 2)
-export const encode = (data: Row, client: Client) => client === 'codex' ? stringify(data as Parameters<typeof stringify>[0]) : JSON.stringify(data, null, 2)
+const roots = ['mcpServers', 'servers', 'mcp_servers', 'context_servers'] as const
+export const extension = (client: Client) => client === 'codex' ? 'toml' : client === 'continue' ? 'yaml' : 'json'
+export const emptyConfig = (client: Client) => encode({ [clients[client].root]: {} }, client)
 
-function readNode(node: Node): unknown {
-  if (node.type === 'array') return (node.children ?? []).map(readNode)
-  if (node.type !== 'object') return node.value as unknown
-  return Object.fromEntries((node.children ?? []).flatMap(property => {
-    const [key, value] = property.children ?? []
-    return key && value ? [[String(key.value), readNode(value)]] : []
-  }))
+export function encode(data: Row, client: Client) {
+  if (client === 'codex') return stringify(data as Parameters<typeof stringify>[0])
+  if (client === 'continue') {
+    const servers = isRecord(data.mcpServers) ? Object.entries(data.mcpServers).map(([name, server]) => ({ name, ...(isRecord(server) ? server : {}) })) : []
+    return stringifyYaml({ name: 'MCPAtlas MCP servers', version: '1.0.0', schema: 'v1', ...data, mcpServers: servers })
+  }
+  return JSON.stringify(data, null, 2)
 }
 
-function infer(raw: Row, hint: string, toml: boolean): [Client, boolean] {
+function readNode(node: Node, duplicate: (offset: number) => void): unknown {
+  if (node.type === 'array') return (node.children ?? []).map(child => readNode(child, duplicate))
+  if (node.type !== 'object') return node.value as unknown
+  const entries = new Map<string, unknown>()
+  for (const property of node.children ?? []) {
+    const [key, value] = property.children ?? []
+    if (!key || !value) continue
+    const name = String(key.value)
+    if (entries.has(name)) duplicate(key.offset)
+    entries.set(name, readNode(value, duplicate))
+  }
+  return Object.fromEntries(entries)
+}
+
+function infer(raw: Row, hint: string, toml: boolean, yaml: boolean): [Client, boolean] {
   if (toml || owns(raw, 'mcp_servers')) return ['codex', false]
+  if (yaml || Array.isArray(raw.mcpServers)) return ['continue', false]
+  if (owns(raw, 'context_servers')) return ['zed', false]
   if (owns(raw, 'servers')) return ['vscode', false]
   const file = hint.toLowerCase().replaceAll('\\', '/')
+  if (file.includes('.continue/')) return ['continue', false]
+  if (file.includes('.zed/')) return ['zed', false]
   if (file.includes('claude_desktop_config')) return ['claude', false]
   if (file.includes('.claude.json') || file.endsWith('.mcp.json')) return ['claude-code', false]
   if (file.includes('.cursor/')) return ['cursor', false]
@@ -89,18 +111,26 @@ function infer(raw: Row, hint: string, toml: boolean): [Client, boolean] {
 
 export function parseConfig(text: string, source: Source = 'auto', hint = ''): Model {
   let tree: Node | undefined
+  let yamlDoc: ReturnType<typeof parseDocument> | undefined
+  const namePositions = new Map<string, number>()
   const errors: ParseError[] = []
   const normalized = text.replace(/^\uFEFF/, ' ')
-  const isToml = /^\s*(?:#|\[)/.test(normalized) && !/^\s*\[\s*(?:[{"\d]|true\b|false\b|null\b|\])/.test(normalized) ||
+  const isYaml = /\.ya?ml$/i.test(hint) || (!/^\s*(?:\{|\[|\/\/|\/\*)/.test(normalized) &&
+    /^(?:name|version|schema|mcpServers):(?:\s|$)/m.test(normalized))
+  const isToml = !isYaml && (/^\s*(?:#|\[)/.test(normalized) && !/^\s*\[\s*(?:[{"\d]|true\b|false\b|null\b|\])/.test(normalized) ||
     (!/^\s*(?:\{|\/\/|\/\*)/.test(normalized) && /^(?:\s*[^\s=]+\s*=|[\s\S]*^\s*\[mcp_servers)/m.test(normalized)) ||
-    (/\.toml$/i.test(hint) || source === 'codex') && !/^\s*(?:\{|\/\/|\/\*)/.test(normalized)
+    (/\.toml$/i.test(hint) || source === 'codex') && !/^\s*(?:\{|\/\/|\/\*)/.test(normalized))
   let value: unknown
   let parseFailure: { offset: number; detail: string } | undefined
   try {
     if (isToml) value = parse(normalized)
-    else {
+    else if (isYaml) {
+      yamlDoc = parseDocument(normalized, { version: '1.2', uniqueKeys: true })
+      if (yamlDoc.errors.length) parseFailure = { offset: yamlDoc.errors[0].pos[0], detail: 'Invalid YAML document' }
+      else value = yamlDoc.toJS({ maxAliasCount: 0 }) as unknown
+    } else {
       tree = parseTree(normalized, errors, { allowTrailingComma: true, disallowComments: false })
-      value = tree && readNode(tree)
+      value = tree && readNode(tree, offset => { parseFailure ??= { offset, detail: 'Duplicate JSON property' } })
     }
   } catch (error) {
     const failure = error as Error & { line?: number; column?: number }
@@ -108,18 +138,42 @@ export function parseConfig(text: string, source: Source = 'auto', hint = ''): M
     const offset = lines.slice(0, Math.max(0, (failure.line ?? 1) - 1)).join('\n').length + (failure.line && failure.line > 1 ? 1 : 0) + Math.max(0, (failure.column ?? 1) - 1)
     parseFailure = { offset, detail: failure.message.split('\n')[0] }
   }
-  const raw = isRecord(value) ? value : {}
-  const [detected, ambiguous] = infer(raw, hint, isToml)
+  const raw = isRecord(value) ? { ...value } : {}
+  const [detected, ambiguous] = infer(raw, hint, isToml, isYaml)
+  if (Array.isArray(raw.mcpServers)) {
+    const entries: [string, unknown][] = []
+    for (const [index, row] of raw.mcpServers.entries()) {
+      const name = isRecord(row) ? row.name : undefined
+      if (typeof name !== 'string' || !name.trim() || namePositions.has(name)) {
+        const node = yamlDoc?.getIn(['mcpServers', index], true)
+        const offset = isNode(node) ? node.range?.[0] : tree && findNodeAtLocation(tree, ['mcpServers', index])?.offset
+        parseFailure ??= { offset: offset ?? 0, detail: 'Each Continue server must have a unique, non-empty name' }
+        continue
+      }
+      namePositions.set(name, index)
+      const { name: _name, ...server } = row as Row
+      entries.push([name, server])
+    }
+    raw.mcpServers = Object.fromEntries(entries)
+  }
   const client = source === 'auto' ? detected : source
   const preferredRoot = clients[client].root
-  const root = owns(raw, preferredRoot) ? preferredRoot : (['mcpServers', 'servers', 'mcp_servers'] as const).find(key => owns(raw, key)) ?? preferredRoot
+  const root = owns(raw, preferredRoot) ? preferredRoot : roots.find(key => owns(raw, key)) ?? preferredRoot
   const position = (offset = 0) => {
     const before = normalized.slice(0, offset).split('\n')
     return { line: before.length, column: before.at(-1)!.length + 1 }
   }
   const locate = (path: Path) => {
+    const actual = [...path]
+    if (actual[0] === 'mcpServers' && namePositions.has(String(actual[1]))) actual[1] = namePositions.get(String(actual[1]))!
+    if (yamlDoc) {
+      for (;;) {
+        const node = yamlDoc.getIn(actual, true)
+        if (isNode(node) || !actual.length) return position(isNode(node) ? node.range?.[0] : 0)
+        actual.pop()
+      }
+    }
     if (tree) {
-      const actual = [...path]
       for (;;) {
         const node = findNodeAtLocation(tree, actual)
         if (node || !actual.length) return position(node?.offset)
@@ -204,8 +258,8 @@ export function parseConfig(text: string, source: Source = 'auto', hint = ''): M
 }
 
 export function configRoot(model: Model) {
-  return (Object.keys(model.raw).find(key => ['servers', 'mcpServers', 'mcp_servers'].includes(key) && key === clients[model.client].root) ??
-    Object.keys(model.raw).find(key => ['servers', 'mcpServers', 'mcp_servers'].includes(key)) ?? clients[model.client].root)
+  return (Object.keys(model.raw).find(key => roots.some(root => root === key) && key === clients[model.client].root) ??
+    Object.keys(model.raw).find(key => roots.some(root => root === key)) ?? clients[model.client].root)
 }
 
 const transferable = new Set(['type', 'transportType', 'command', 'args', 'env', 'url', 'httpUrl', 'serverUrl', 'headers', 'http_headers', 'env_http_headers', 'bearer_token_env_var', 'disabled', 'enabled', 'autoApprove', 'alwaysAllow', 'enabled_tools', 'includeTools', 'disabled_tools', 'disabledTools', 'excludeTools'])
@@ -229,14 +283,16 @@ export function translate(model: Model, target: Client, only?: string): { output
     return { output: encode(model.raw, target), notes }
   }
   if (!same && (model.client === 'codex' || target === 'codex')) notes.push({ code: 'toml' })
-  const transform = (value: string) => value.replace(variables, (match, named: string | undefined, powershell: string | undefined, plain: string | undefined) => {
-    const name = named ?? powershell ?? plain ?? ''
+  if (!same && (model.client === 'continue' || target === 'continue')) notes.push({ code: 'yaml' })
+  const transform = (value: string) => value.replace(variables, (match, secret: string | undefined, named: string | undefined, powershell: string | undefined, plain: string | undefined) => {
+    const name = secret ?? named ?? powershell ?? plain ?? ''
     if (target === 'vscode') {
       const existing = Array.isArray(model.raw.inputs) ? model.raw.inputs.find(input => isRecord(input) && input.id === name) : undefined
       if (!inputs.has(name)) inputs.set(name, existing ?? { id: name, type: 'promptString', description: name, password: true })
       return '${input:' + name + '}'
     }
     if (same) return match
+    if (target === 'continue') return '${{ secrets.' + name + ' }}'
     if (target === 'windsurf') return '${env:' + name + '}'
     if (target === 'cursor') return '${env:' + name + '}'
     return '${' + name + '}'
@@ -253,9 +309,9 @@ export function translate(model: Model, target: Client, only?: string): { output
       return [name, server.raw] as const
     }
     const row: Row = {}
-    if (['vscode', 'claude-code', 'roo', 'cline'].includes(target)) {
+    if (['vscode', 'claude-code', 'roo', 'cline', 'continue'].includes(target)) {
       row.type = transport
-      if (transport === 'http' && target === 'roo') row.type = 'streamable-http'
+      if (transport === 'http' && (target === 'roo' || target === 'continue')) row.type = 'streamable-http'
       if (transport === 'http' && target === 'cline') row.type = 'streamableHttp'
     }
     if (transport === 'stdio') {
@@ -313,7 +369,7 @@ export function translate(model: Model, target: Client, only?: string): { output
       else if (target === 'roo') row.disabledTools = blocked
       else if (!notes.some(note => note.code === 'permissions' && note.server === name)) notes.push({ code: 'permissions', server: name })
     }
-    if (['codex', 'claude', 'roo', 'cline'].includes(target) && [row.command, row.url, ...strings(row.args), ...Object.values(map(row.env)), ...Object.values(map(row.http_headers)), ...Object.values(map(row.headers))].some(value => typeof value === 'string' && /\$\{/.test(value))) notes.push({ code: 'placeholders', server: name })
+    if (['codex', 'claude', 'roo', 'cline', 'zed'].includes(target) && [row.command, row.url, ...strings(row.args), ...Object.values(map(row.env)), ...Object.values(map(row.http_headers)), ...Object.values(map(row.headers))].some(value => typeof value === 'string' && /\$\{/.test(value))) notes.push({ code: 'placeholders', server: name })
     const dropped = Object.keys(server.raw).filter(key => !transferable.has(key) && key !== 'env_vars')
     if (dropped.length) notes.push({ code: 'fields', server: name, detail: dropped.join(', ') })
     return [name, row] as const

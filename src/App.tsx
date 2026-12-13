@@ -9,10 +9,10 @@ import type { ChangeEvent } from 'react'
 import { ClientSelect, CodeEditor, CopyButton, Empty, FindingItem, Ok, Score, Toast, changes } from './components'
 import { dictionary, noteText, type Messages } from './i18n'
 import { audit, sanitize, type Finding } from './lib/mcp-auditor'
-import { clients, emptyConfig, parseConfig, translate, updateServer, type Client, type Source } from './lib/mcp-translator'
+import { clients, emptyConfig, extension, parseConfig, translate, updateServer, type Client, type Source } from './lib/mcp-translator'
 import { examples } from './lib/examples'
 import { initialState, loadState, saveState, validateBackup, type State, type Workspace } from './lib/storage'
-import { scaffold, validName } from './lib/scaffold'
+import { pythonInterpreter, scaffold, validName, type ScaffoldLanguage } from './lib/scaffold'
 import { Topology } from './Topology'
 
 type Page = 'translator' | 'audit' | 'topology' | 'scaffold' | 'workspaces' | 'history' | 'profiles'
@@ -205,7 +205,7 @@ export default function App() {
         <div className="nav-group"><h2>{t.workspace}</h2>{workspacePages.map(([id, Icon]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17} />{t[id]}</button>)}</div>
         <div className="nav-group"><h2>{t.library}</h2>{libraryPages.map(([id, Icon]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17} />{t[id]}</button>)}</div>
       </nav>
-      <div className="sidebar-footer"><div className="privacy"><span className="privacy-icon"><ShieldCheck size={18} /></span><div><strong>{t.local}</strong><small>{t.privacy}</small></div></div><div className="sidebar-version"><span>MCPAtlas</span><span>v1.0.0</span></div></div>
+      <div className="sidebar-footer"><div className="privacy"><span className="privacy-icon"><ShieldCheck size={18} /></span><div><strong>{t.local}</strong><small>{t.privacy}</small></div></div><div className="sidebar-version"><span>MCPAtlas</span><span>v2.0.0</span></div></div>
     </aside>
     <div className="main-shell">
       <header className="topbar">
@@ -247,14 +247,14 @@ export default function App() {
                     {workspace.source === 'auto' && <span className="detected" title={model.ambiguous ? t.ambiguous : t.detected}>{t.detected}</span>}
                   </div>
                   <CodeEditor value={workspace.text} editorRef={sourceEditor} onChange={text => edit({ text, hint: '' })} label={t.source} invalid={new Set(model.issues.map(item => item.line))} marked={delta?.removed} variant="removed" />
-                  <div className="editor-footer"><span><Braces size={13} />{model.client === 'codex' ? 'TOML' : 'JSON / JSONC'}</span><span>{model.servers.length} {t.servers}</span></div>
+                  <div className="editor-footer"><span><Braces size={13} />{model.client === 'codex' ? 'TOML' : model.client === 'continue' ? 'YAML / JSON' : 'JSON / JSONC'}</span><span>{model.servers.length} {t.servers}</span></div>
                 </article>
                 <button className="swap-button" aria-label={t.swap} title={t.swap} disabled={!output.output} onClick={() => edit({ source: workspace.target, target: model.client, text: output.output, hint: '' })}><ArrowLeftRight size={16} /></button>
                 <article className="editor-section">
                   <div className="editor-title"><span><Terminal size={15} />{t.output}</span><CopyButton value={output.output} copy={copy} t={t} /></div>
                   <div className="client-row"><ClientSelect t={t} value={workspace.target} change={value => edit({ target: value as Client })} label={t.output} /></div>
                   <CodeEditor value={output.output} label={t.output} placeholder={model.issues.length ? t.invalidConversion : t.noOutput} marked={delta?.added} variant="added" />
-                  <div className="editor-footer"><span title={t.targetPath}><FolderOpen size={13} />{clients[workspace.target].path}</span><span>{workspace.target === 'codex' ? 'TOML' : 'JSON'}</span></div>
+                  <div className="editor-footer"><span title={t.targetPath}><FolderOpen size={13} />{clients[workspace.target].path}</span><span>{extension(workspace.target).toUpperCase()}</span></div>
                 </article>
               </div>
               {diff && output.notes.length > 0 && <div className="diff-notes"><strong>{t.translated}</strong>{output.notes.map((note, index) => <span key={index}>{note.server ? `${note.server} · ` : ''}{noteText[note.code][langIndex]}{note.detail ? ` · ${note.detail}` : ''}</span>)}</div>}
@@ -311,7 +311,7 @@ export default function App() {
         </>}
       </main>
     </div>
-    <input type="file" ref={sourceFile} accept=".json,.jsonc,.toml,application/json" hidden onChange={event => void readFile(event, false)} />
+    <input type="file" ref={sourceFile} accept=".json,.jsonc,.toml,.yaml,.yml,application/json" hidden onChange={event => void readFile(event, false)} />
     <input type="file" ref={backupFile} accept=".json,application/json" hidden onChange={event => void readFile(event, true)} />
     {toast && <Toast>{toast}</Toast>}
     {modal && <div className="modal-shade" onClick={() => setModal(undefined)}><form className="panel modal" role="dialog" aria-modal="true" aria-label={modal.kind === 'rename' ? t.rename : modal.kind === 'delete' ? t.delete : t.importBackup} onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); submitModal() }}>
@@ -326,17 +326,27 @@ export default function App() {
 function Scaffold({ t, client, copy }: { t: Messages; client: Client; copy: (value: string) => void }) {
   const [name, setName] = useState('my-mcp-server')
   const [tool, setTool] = useState('echo-text')
-  const [path, setPath] = useState('/absolute/path/my-mcp-server/dist/index.js')
+  const [language, setLanguage] = useState<ScaffoldLanguage>('typescript')
+  const [paths, setPaths] = useState({ typescript: '', python: '' })
+  const [interpreter, setInterpreter] = useState('')
+  const defaultPath = `/absolute/path/${name}/${language === 'python' ? 'server.py' : 'dist/index.js'}`
+  const path = paths[language] || defaultPath
+  const python = interpreter || pythonInterpreter(path)
   const [selected, setSelected] = useState('src/index.ts')
   const [target, setTarget] = useState<Client>(client)
-  const files = useMemo(() => scaffold(name, tool, path, target), [name, tool, path, target])
-  const configName = target === 'codex' ? 'client-config.toml' : 'client-config.json'
-  const active = selected.startsWith('client-config.') ? configName : selected
+  const files = useMemo(() => scaffold(name, tool, path, target, language, python), [name, tool, path, target, language, python])
+  const configName = `client-config.${extension(target)}`
+  const active = selected.startsWith('client-config.') ? configName : Object.hasOwn(files, selected) ? selected : language === 'python' ? 'server.py' : 'src/index.ts'
   const valid = validName(name) && validName(tool)
   return <div className="scaffold-grid">
     <section className="panel scaffold-form"><label>{t.serverName}<input value={name} onChange={event => setName(event.target.value)} /></label><label>{t.toolName}<input value={tool} onChange={event => setTool(event.target.value)} /></label>
-      <label>{t.scaffoldPath}<input value={path} onChange={event => setPath(event.target.value)} /></label><ClientSelect t={t} value={target} change={value => setTarget(value as Client)} label={t.targetConfig} />
-      {!valid && <p className="red">{t.invalidScaffold}</p>}<p>{t.scaffoldHelp}</p>
+      <label>{t.scaffoldLanguage}<select className="scaffold-select" value={language} onChange={event => setLanguage(event.target.value as ScaffoldLanguage)}>
+        <option value="typescript">TypeScript (MCP SDK)</option>
+        <option value="python">Python (FastMCP)</option>
+      </select></label>
+      <label>{t.scaffoldPath}<input value={paths[language]} placeholder={defaultPath} onChange={event => setPaths({ ...paths, [language]: event.target.value })} /></label>
+      {language === 'python' && <label>{t.scaffoldInterpreter}<input value={interpreter} placeholder={pythonInterpreter(path)} onChange={event => setInterpreter(event.target.value)} /></label>}<ClientSelect t={t} value={target} change={value => setTarget(value as Client)} label={t.targetConfig} />
+      {!valid && <p className="red">{t.invalidScaffold}</p>}<p>{language === 'python' ? t.scaffoldPythonHelp : t.scaffoldHelp}</p>
       <button className="button primary" disabled={!valid || !path.trim()} onClick={() => {
         const archive = zipSync(Object.fromEntries(Object.entries(files).map(([key, value]) => [`${name}/${key}`, strToU8(value)])))
         download(`${name}.zip`, new Uint8Array(archive).buffer, 'application/zip')

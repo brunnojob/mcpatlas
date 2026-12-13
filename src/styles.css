@@ -209,7 +209,7 @@ h1, h2, p { margin: 0; }
 .profile-form, .scaffold-form { display: grid; align-items: end; gap: 11px; margin-bottom: 13px; }
 .profile-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
 label { display: grid; gap: 6px; font-size: 12px; font-weight: 650; color: #d7e1ee; }
-label input, .inspector-field textarea { background: #0c131d; border: 1px solid #304155; border-radius: 6px; color: var(--ink); padding: 7px 9px; width: 100%; outline-offset: 2px; min-width: 0; }
+label input, .scaffold-select, .inspector-field textarea { background: #0c131d; border: 1px solid #304155; border-radius: 6px; color: var(--ink); padding: 7px 9px; width: 100%; outline-offset: 2px; min-width: 0; }
 .profile-form input, .profile-form .client-select { height: 37px; }
 .scaffold-grid { display: grid; grid-template-columns: minmax(230px, .65fr) minmax(0, 1fr); gap: 15px; align-items: start; }
 .scaffold-form p { color: var(--muted); font-size: 12px; line-height: 1.5; }

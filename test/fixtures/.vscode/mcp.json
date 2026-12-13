@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "fixture": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/tmp/example-server.js"],
+      "env": { "API_TOKEN": "${env:API_TOKEN}" }
+    }
+  }
+}
