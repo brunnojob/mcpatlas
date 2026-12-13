@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; src: url("INTER_FONT"); font-weight: 100 900; }
+  @font-face { font-family: Mono; src: url("MONO_FONT"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #f1f4f9; font: 16px Inter, sans-serif; background: #0a1018; }
+  #frame { width: 1120px; height: 640px; padding: 24px 34px 20px; display: flex; flex-direction: column; gap: 17px; background: #0b111a; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand, .step { display: flex; align-items: center; gap: 11px; }
+  .brand img { width: 36px; height: 36px; }
+  .brand strong { font-size: 21px; letter-spacing: -.05em; }
+  .brand strong span { color: #6ae9b9; }
+  .version { margin-left: 5px; color: #9aaabb; font: 13px Mono, monospace; }
+  .step { padding: 7px 11px; color: #a8f2d2; background: #152b29; border: 1px solid #285147; border-radius: 7px; font-size: 13px; font-weight: 650; }
+  h1 { margin: 0 0 5px; font-size: 31px; line-height: 1.12; letter-spacing: -.043em; }
+  p { margin: 0; }
+  #subtitle { color: #abb9c9; font-size: 15px; line-height: 1.45; }
+  main { min-height: 0; flex: 1; display: grid; gap: 14px; }
+  main.with-side { grid-template-columns: minmax(0, 1fr) 299px; }
+  .surface { min-width: 0; overflow: hidden; border: 1px solid #26364a; border-radius: 11px; background: #101925; }
+  .terminal { display: flex; flex-direction: column; }
+  .terminal-top { display: flex; align-items: center; gap: 7px; padding: 11px 15px; background: #151f2c; border-bottom: 1px solid #26364a; }
+  .terminal-top i { width: 7px; height: 7px; border-radius: 50%; background: #465970; }
+  .terminal-top span { padding-left: 7px; color: #98aabd; font: 12px Mono, monospace; }
+  .transcript { padding: 23px; font: 16px/1.7 Mono, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .command { color: #88efc5; font-weight: 650; }
+  .command + .output { margin-top: 12px; }
+  .output { color: #d6e1ef; }
+  .output + .command { margin-top: 22px; }
+  .muted { color: #a0b3c6; }
+  .warning { color: #ffd08a; }
+  .bad { color: #ff969e; }
+  .good { color: #7aefbc; }
+  aside { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  aside h2 { font-size: 14px; font-weight: 700; color: #afc1d3; margin: 0; }
+  .metric { font-size: 48px; font-weight: 750; letter-spacing: -.075em; line-height: 1; }
+  .metric small { font: 15px Mono, monospace; color: #9eafc4; margin-left: 7px; letter-spacing: 0; }
+  .rule { border-top: 1px solid #26364a; }
+  .detail { color: #a9b9cb; font-size: 13px; line-height: 1.55; }
+  .code { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; background: #0b121c; border: 1px solid #27364a; border-radius: 6px; font: 13px/1.55 Mono, monospace; color: #acd8fb; }
+  .ui-view { margin: 0; height: 100%; position: relative; }
+  .ui-view img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  footer { display: flex; align-items: center; gap: 9px; justify-content: space-between; color: #9cacbe; font-size: 12px; }
+  .progress { display: flex; gap: 5px; }
+  .progress span { display: inline-block; width: 28px; height: 3px; border-radius: 3px; background: #2a3b4b; }
+  .progress .on { background: #65e8b5; }
+</style>
+<div id="frame"></div>

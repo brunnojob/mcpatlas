@@ -4,6 +4,30 @@
 [![CI](https://github.com/brunnojob/mcpatlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brunnojob/mcpatlas/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+![MCPAtlas Demo](docs/demo.gif)
+
+### Como resolver vazamento de tokens e configurar 4 IDEs em 30 segundos
+
+1. Rode `npx @brunnojob/mcpatlas check` para encontrar o segredo e o pacote sem versão fixa. Rode `check --fix` para substituir o segredo por uma referência de ambiente. No Cursor, a referência fica como `${env:API_KEY}`. Fixe a versão do pacote `npx` e rode `check` novamente para chegar a 100/100.
+2. Rode `npx @brunnojob/mcpatlas inspect "node fixtures/sample-server.js"` para ver a latência do handshake, as ferramentas expostas e a estimativa de tokens dos schemas.
+3. Use a configuração limpa como `mcpatlas.json` e rode `npx @brunnojob/mcpatlas sync`. O comando sincroniza Cursor, VS Code, Codex e Claude Desktop.
+4. Abra `npx @brunnojob/mcpatlas` para revisar o auditor visual, comparar formatos e baixar um servidor MCP em TypeScript ou Python.
+
+<details>
+<summary>Reproduce the recording</summary>
+
+Use Node.js 22.12 or later and FFmpeg on your path.
+
+```sh
+npm ci
+npx playwright-core install chromium
+npm run demo:record
+```
+
+Set `CHROMIUM_PATH` to use an existing Chromium installation. The recorder installs the published MCPAtlas 2.1.0 in a temporary project, uses a synthetic key and the local issue-tracker fixture, then writes `docs/demo.gif`.
+
+</details>
+
 MCPAtlas translates and audits Model Context Protocol (MCP) configurations, maps server topology, and scaffolds stdio servers. The local web interface starts in English and also supports Brazilian Portuguese. The web app and CLI share the parser and auditor and process configuration locally.
 
 ## Web interface
