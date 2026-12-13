@@ -1,5 +1,5 @@
 {
-  "name": "mcpatlas",
+  "name": "@brunnojob/mcpatlas",
   "version": "2.0.0",
   "license": "MIT",
   "type": "module",
@@ -39,10 +39,10 @@
   "description": "Local-first MCP configuration translator, security auditor, topology mapper, and server scaffolder",
   "repository": {
     "type": "git",
-    "url": "https://github.com/brunnojob/mcpatlas.git"
+    "url": "git+https://github.com/brunnojob/mcpatlas.git"
   },
   "bin": {
-    "mcpatlas": "./bin/mcpatlas.js"
+    "mcpatlas": "bin/mcpatlas.js"
   },
   "files": [
     "bin/",
