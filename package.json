@@ -13,7 +13,7 @@
     "build": "tsc --noEmit && vite build && npm run build:cli",
     "preview": "vite preview",
     "build:cli": "esbuild src/cli.ts --bundle --platform=node --main-fields=module,main --format=cjs --target=node22 --outfile=cli-dist/cli.cjs",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.8",

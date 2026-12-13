@@ -19,7 +19,7 @@ To deploy the app, run `npm run build` and serve the generated `dist/` directory
 
 ## CLI
 
-The commands below use the public npm package. Until it is published, build a checkout with `npm ci && npm run build` and invoke `node ./bin/mcpatlas.js` in place of `npx mcpatlas`. To package a checkout for local installation, run `npm pack`.
+The commands below use the public npm package. Until it is published, install directly from GitHub with `npx --package=git+https://github.com/brunnojob/mcpatlas.git#main mcpatlas`, or build a checkout with `npm ci && npm run build` and invoke `node ./bin/mcpatlas.js`. To package a checkout for local installation, run `npm pack`.
 
 ```sh
 npx mcpatlas
