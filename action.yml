@@ -1,5 +1,5 @@
 name: MCPAtlas
-description: Audit MCP configurations for inline secrets and risky settings
+description: Audit MCP configurations for inline secrets and risky settings with @brunnojob/mcpatlas
 branding:
   icon: shield
   color: green

@@ -1,5 +1,9 @@
 # MCPAtlas
 
+[![npm version](https://img.shields.io/npm/v/%40brunnojob%2Fmcpatlas)](https://www.npmjs.com/package/@brunnojob/mcpatlas)
+[![CI](https://github.com/brunnojob/mcpatlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brunnojob/mcpatlas/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 MCPAtlas translates and audits Model Context Protocol (MCP) configurations, maps server topology, and scaffolds stdio servers. The local web interface starts in English and also supports Brazilian Portuguese. The web app and CLI share the parser and auditor and process configuration locally.
 
 ## Web interface
@@ -19,16 +23,16 @@ To deploy the app, run `npm run build` and serve the generated `dist/` directory
 
 ## CLI
 
-The commands below use the public npm package. Until it is published, install directly from GitHub with `npx --package=git+https://github.com/brunnojob/mcpatlas.git#main mcpatlas`, or build a checkout with `npm ci && npm run build` and invoke `node ./bin/mcpatlas.js`. To package a checkout for local installation, run `npm pack`.
+Install the official scoped package with `npx @brunnojob/mcpatlas`. For changes ahead of the npm release, use `npx --package=git+https://github.com/brunnojob/mcpatlas.git#main mcpatlas`. To package a checkout for local installation, run `npm pack`.
 
 ```sh
-npx mcpatlas
-npx mcpatlas ui --no-open --port 4173
-npx mcpatlas check
-npx mcpatlas check .vscode/mcp.json --json
-npx mcpatlas check .cursor/mcp.json --fix
-npx mcpatlas convert .cursor/mcp.json --to codex --out candidate-config.toml
-npx mcpatlas convert .zed/settings.json --to continue
+npx @brunnojob/mcpatlas
+npx @brunnojob/mcpatlas ui --no-open --port 4173
+npx @brunnojob/mcpatlas check
+npx @brunnojob/mcpatlas check .vscode/mcp.json --json
+npx @brunnojob/mcpatlas check .cursor/mcp.json --fix
+npx @brunnojob/mcpatlas convert .cursor/mcp.json --to codex --out candidate-config.toml
+npx @brunnojob/mcpatlas convert .zed/settings.json --to continue
 ```
 
 - **`ui`** serves the compiled interface on the loopback address and opens the browser by default. The default port is 4173, with automatic fallback if it is busy. Use `--port 0` to ask the OS for a free port.
@@ -52,6 +56,48 @@ npx mcpatlas convert .zed/settings.json --to continue
 
 Shared JSON structures can be ambiguous. Use the source selector in the web interface to override detection. Claude Desktop remote servers require a compatible connector or bridge. Codex expects Streamable HTTP for remote MCP. The diff and CLI notes identify settings that need manual review.
 
+## Live server inspection
+
+```sh
+npx @brunnojob/mcpatlas inspect "node dist/server.js"
+npx @brunnojob/mcpatlas inspect --url http://localhost:8080/sse --json
+npx @brunnojob/mcpatlas inspect "node dist/server.js" --call echo --args '{"text":"hello"}' --json
+```
+
+`inspect` initializes the server over stdio, Streamable HTTP, or legacy HTTP/SSE. It reports handshake latency, exposed tools, resources and prompts, and each tool's input schema. The schema estimate counts roughly four UTF-8 bytes per token and warns above 4,000 estimated tokens. `--timeout <ms>` sets the per-request timeout, which defaults to 10 seconds. `--call` runs the named tool and prints its result. Use trusted servers and tools since a call can have side effects.
+
+## Multi-IDE sync
+
+Put a `mcpatlas.json` file at the project root. Use `mcpServers` for the master configuration and add `targets` to customize paths or select a subset of clients.
+
+```json
+{
+  "mcpServers": {
+    "local-tools": {
+      "command": "node",
+      "args": ["dist/server.js"],
+      "env": { "API_TOKEN": "${API_TOKEN}" }
+    }
+  },
+  "targets": {
+    "cursor": ".cursor/mcp.json",
+    "vscode": ".vscode/mcp.json",
+    "codex": ".codex/config.toml",
+    "claude": "claude_desktop_config.json"
+  }
+}
+```
+
+```sh
+npx @brunnojob/mcpatlas sync --dry-run
+npx @brunnojob/mcpatlas sync
+npx @brunnojob/mcpatlas sync --from configs/mcpatlas.json
+```
+
+Without `targets`, sync uses all four paths shown above. Destinations are relative to the source file. Sync replaces server entries managed by the master and preserves other server entries and settings. It keeps JSONC comments outside edited entries. Updated TOML is reserialized, so formatting and comments can change.
+
+Sync preserves environment references using each client's supported syntax and never reads their values from the environment. Codex uses `env_vars` for matching environment names and dedicated fields for remote authentication references. Review compatibility notes for substitutions a target client may not resolve. Sync validates every destination before writing and refuses recognized inline credentials. A dry run reports changes without creating directories or files.
+
 ## GitHub Action
 
 Add this workflow to a project that stores MCP configs in Git. The action scans the caller's checkout with the MCPAtlas CLI. It blocks critical findings and warnings by default. Set `fail-on-warning: 'false'` to block critical findings only.
@@ -72,6 +118,12 @@ jobs:
           fail-on-warning: 'true'
 ```
 
+For an existing CI job with Node.js 22, the same audit is available directly through the scoped package.
+
+```yaml
+- run: npx --yes @brunnojob/mcpatlas check . --fail-on-warning
+```
+
 ## Contributing
 
 ```sh
@@ -82,6 +134,6 @@ npm run build
 node ./bin/mcpatlas.js check test/fixtures
 ```
 
-Use synthetic values in fixtures. Findings are heuristic, and sanitizing a file does not rotate previously disclosed credentials or change saved snapshots. MCPAtlas only inspects configuration and does not execute server commands or connect to configured endpoints.
+Use synthetic values in fixtures. Findings are heuristic, and sanitizing a file does not rotate previously disclosed credentials or change saved snapshots. The web app, `check`, `convert`, and `sync` process configuration locally. Only `inspect` starts a server process or connects to an endpoint you specify.
 
 [MIT License](LICENSE)

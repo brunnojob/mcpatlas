@@ -264,20 +264,21 @@ export function configRoot(model: Model) {
 
 const transferable = new Set(['type', 'transportType', 'command', 'args', 'env', 'url', 'httpUrl', 'serverUrl', 'headers', 'http_headers', 'env_http_headers', 'bearer_token_env_var', 'disabled', 'enabled', 'autoApprove', 'alwaysAllow', 'enabled_tools', 'includeTools', 'disabled_tools', 'disabledTools', 'excludeTools'])
 
-export function translate(model: Model, target: Client, only?: string): { output: string; notes: Note[] } {
+export function translate(model: Model, target: Client, only?: string, references: 'prompt' | 'environment' = 'prompt'): { output: string; notes: Note[] } {
   const notes: Note[] = []
   const sourceRoot = configRoot(model)
   const root = clients[target].root
   const same = model.client === target
+  const environment = references === 'environment'
   const inputs = new Map<string, unknown>()
-  if (target === 'vscode' && Array.isArray(model.raw.inputs) && !only) {
+  if (!environment && target === 'vscode' && Array.isArray(model.raw.inputs) && !only) {
     for (const input of model.raw.inputs) if (isRecord(input) && typeof input.id === 'string') inputs.set(input.id, input)
   }
   if (sourceRoot !== root) notes.push({ code: 'root', detail: `${sourceRoot} → ${root}` })
   const needsDisabledConversion = model.servers.some(server => server.disabled && (
     target === 'gemini' ? server.raw.disabled === true : target === 'codex' ? server.raw.disabled === true : !disabledField(target)
   ))
-  if (same && !only && !needsDisabledConversion) {
+  if (same && !only && !needsDisabledConversion && !environment) {
     const raw = model.raw[sourceRoot]
     if (!isRecord(raw)) return { output: '', notes }
     return { output: encode(model.raw, target), notes }
@@ -287,11 +288,12 @@ export function translate(model: Model, target: Client, only?: string): { output
   const transform = (value: string) => value.replace(variables, (match, secret: string | undefined, named: string | undefined, powershell: string | undefined, plain: string | undefined) => {
     const name = secret ?? named ?? powershell ?? plain ?? ''
     if (target === 'vscode') {
+      if (environment) return '${env:' + name + '}'
       const existing = Array.isArray(model.raw.inputs) ? model.raw.inputs.find(input => isRecord(input) && input.id === name) : undefined
       if (!inputs.has(name)) inputs.set(name, existing ?? { id: name, type: 'promptString', description: name, password: true })
       return '${input:' + name + '}'
     }
-    if (same) return match
+    if (same && !environment) return match
     if (target === 'continue') return '${{ secrets.' + name + ' }}'
     if (target === 'windsurf') return '${env:' + name + '}'
     if (target === 'cursor') return '${env:' + name + '}'
@@ -305,6 +307,17 @@ export function translate(model: Model, target: Client, only?: string): { output
       if (server.raw.disabled === true && (target === 'gemini' || target === 'codex')) {
         const { disabled: _disabled, ...row } = server.raw
         return [name, target === 'codex' ? { ...row, enabled: false } : row] as const
+      }
+      if (environment && target !== 'codex') {
+        const row = { ...server.raw }
+        for (const field of ['command', server.urlField]) {
+          if (typeof row[field] === 'string') row[field] = transform(row[field])
+        }
+        if (Array.isArray(row.args)) row.args = args.map(transform)
+        for (const field of ['env', server.headersField]) {
+          if (isRecord(row[field])) row[field] = Object.fromEntries(Object.entries(map(row[field])).map(([key, value]) => [key, transform(value)]))
+        }
+        return [name, row] as const
       }
       return [name, server.raw] as const
     }

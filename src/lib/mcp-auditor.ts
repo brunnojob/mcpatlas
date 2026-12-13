@@ -20,7 +20,7 @@ interface Secret {
   name: string
 }
 const patterns = /(?:sk-(?:proj-|ant-)?[a-z\d_-]{12,}|gh[pousr]_[a-z\d]{16,}|github_pat_[a-z\d_]{16,}|xox[baprs]-[a-z\d-]{12,}|AIza[a-z\d_-]{30,}|AKIA[A-Z0-9]{16}|eyJ[a-z\d_-]+\.[a-z\d_-]+\.[a-z\d_-]+)/gi
-const credential = /(?:pass(?:word|wd|phrase)?|secret|token|credential|(?:api|private|access)[_-]?key|authorization|auth[_-]?key)/i
+const credential = /(?:pass(?:word|wd|phrase)?|secret|token|credential|(?:api|private|access)[_-]?key|authorization|cookie|auth[_-]?key)/i
 const placeholder = /^(?:\$\{\{\s*secrets\.[\w.-]+\s*\}\}|\$\{[^}]+\}|\$[A-Z_][\w]*|\$env:[\w]+|<[^>]+>|\*{3,}|\[redacted\])$/i
 const explicitPlaceholder = /^(?:(?:your|example|replace[_ -]?me|placeholder|dummy|changeme|redacted)(?:[_ -].*)?)$/i
 
@@ -88,7 +88,10 @@ export function audit(model: Model): { score: number | null; findings: Finding[]
         const url = new URL(server.url)
         const loopback = /^(localhost\.?|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(url.hostname)
         if (url.protocol === 'http:' && !loopback) add('http', 'warning', server.urlField)
-        if (url.username || url.password) add('credential-url', 'critical', server.urlField)
+        if (url.username || url.password || Array.from(url.searchParams).some(([key, value]) =>
+          value && credential.test(key) && !placeholder.test(value) && !explicitPlaceholder.test(value))) {
+          add('credential-url', 'critical', server.urlField)
+        }
       } catch {
         if (/^http:\/\//i.test(server.url)) add('http', 'warning', server.urlField)
       }

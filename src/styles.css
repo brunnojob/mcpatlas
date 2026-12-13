@@ -308,3 +308,9 @@ label input, .scaffold-select, .inspector-field textarea { background: #0c131d; 
 .translator-grid .audit-panel .finding { min-height: 52px; align-items: center; }
 
 .audit-items .finding-help { font-size: 10px; line-height: 1.35; margin-top: 4px; }
+
+.cli-examples { margin-top: 23px; }
+.cli-snippets { padding: 4px 13px; }
+.cli-snippet { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; }
+.cli-snippet + .cli-snippet { border-top: 1px solid var(--border); }
+.cli-snippet code { color: #b6e9d5; font: 11px/1.4 var(--mono); overflow-wrap: anywhere; }

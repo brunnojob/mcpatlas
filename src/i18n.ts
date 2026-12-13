@@ -3,6 +3,7 @@ import type { Note } from './lib/mcp-translator'
 
 export const dictionary = {
   en: {
+    cliCommands: 'CLI commands',
     workspace: 'Workspace', library: 'Library', translator: 'Translator', audit: 'Security audit', topology: 'Topology map', scaffold: 'Server scaffold',
     workspaces: 'Workspaces', history: 'Audit history', profiles: 'Agent profiles', local: 'Local-first', privacy: 'Data stays in your browser', backup: 'Backup', importBackup: 'Import backup', exportBackup: 'Export backup',
     intro: 'Convert, inspect, and secure MCP configurations across clients.', source: 'Source config', output: 'Converted output', upload: 'Upload', copy: 'Copy', swap: 'Swap source and target',
@@ -22,6 +23,7 @@ export const dictionary = {
     invalidConversion: 'Fix the source errors to enable a valid conversion.', noTools: 'No tools declared', restore: 'Restore as workspace', extensions: 'JSON, JSONC, TOML, or YAML',
   },
   pt: {
+    cliCommands: 'Comandos da CLI',
     workspace: 'Área de trabalho', library: 'Biblioteca', translator: 'Tradutor', audit: 'Auditoria de segurança', topology: 'Mapa de topologia', scaffold: 'Gerador de servidor',
     workspaces: 'Workspaces', history: 'Histórico de auditoria', profiles: 'Perfis de agente', local: 'Local-first', privacy: 'Os dados ficam no seu navegador', backup: 'Backup', importBackup: 'Importar backup', exportBackup: 'Exportar backup',
     intro: 'Converta, inspecione e proteja configurações MCP entre clientes.', source: 'Configuração de origem', output: 'Resultado da conversão', upload: 'Enviar', copy: 'Copiar', swap: 'Inverter origem e destino',

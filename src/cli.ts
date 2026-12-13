@@ -4,17 +4,24 @@ import { lstat, readdir, readFile, realpath, rename, rm, writeFile } from 'node:
 import { createServer, type Server as HttpServer } from 'node:http'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
+import { inspect } from './cli/inspect'
+import { sync } from './cli/sync'
 import { findingText, noteText } from './i18n'
 import { audit, sanitize, type Finding } from './lib/mcp-auditor'
 import { clients, parseConfig, translate, type Client } from './lib/mcp-translator'
 
 const packageRoot = resolve(__dirname, '..')
 const excludedDirectories = new Set(['.git', 'node_modules', 'dist', 'cli-dist', '.venv', 'venv', 'coverage'])
-const configNames = new Set(['mcp.json', 'mcp.jsonc', '.mcp.json', 'claude_desktop_config.json', 'cline_mcp_settings.json', 'mcp_config.json'])
+const configNames = new Set(['mcp.json', 'mcp.jsonc', '.mcp.json', 'claude_desktop_config.json', 'cline_mcp_settings.json', 'mcp_config.json', 'mcpatlas.json'])
+const commandName = 'npx @brunnojob/mcpatlas'
+const version = async (): Promise<string> => JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8')).version
 const usage = `Usage:
-  mcpatlas [ui] [--no-open] [--port <port>]
-  mcpatlas check [path] [--json] [--fix] [--fail-on-warning]
-  mcpatlas convert <file> --to <client> [--out <file>]
+  ${commandName} [ui] [--no-open] [--port <port>]
+  ${commandName} check [path] [--json] [--fix] [--fail-on-warning]
+  ${commandName} convert <file> --to <client> [--out <file>]
+  ${commandName} inspect "<command>" [--call <tool> --args '<json>'] [--json]
+  ${commandName} inspect --url <http(s)://endpoint> [--timeout <ms>] [--json]
+  ${commandName} sync [--from <file>] [--dry-run]
 
 Clients: ${Object.keys(clients).join(', ')}
 Check exits: 0 clean or warnings only, 1 policy findings, 2 usage or I/O error.`
@@ -69,7 +76,7 @@ async function check(args: string[]) {
       json: { type: 'boolean' }, fix: { type: 'boolean' }, 'fail-on-warning': { type: 'boolean' },
     },
   })
-  if (positionals.length > 1) throw new Error('Usage: mcpatlas check [path]')
+  if (positionals.length > 1) throw new Error(`Usage: ${commandName} check [path]`)
   const files = await discover(positionals[0] ?? '.')
   const reports = []
   for (const file of files) {
@@ -111,7 +118,7 @@ async function convert(args: string[]) {
   })
   const target = values.to
   if (positionals.length !== 1 || !target || !Object.hasOwn(clients, target)) {
-    throw new Error('Usage: mcpatlas convert <file> --to <client> [--out <file>]')
+    throw new Error(`Usage: ${commandName} convert <file> --to <client> [--out <file>]`)
   }
   const input = resolve(positionals[0])
   const model = parseConfig(await readFile(input, 'utf8'), 'auto', input)
@@ -208,14 +215,15 @@ async function ui(args: string[]) {
 export async function main(args: string[]) {
   if (args.includes('--help') || args.includes('-h')) { console.log(usage); return 0 }
   if (args[0] === '--version' || args[0] === '-v') {
-    const { version } = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'))
-    console.log(version)
+    console.log(await version())
     return 0
   }
   const [command, ...rest] = args
   try {
     if (command === 'check') return await check(rest)
     if (command === 'convert') return await convert(rest)
+    if (command === 'inspect') return await inspect(rest, await version())
+    if (command === 'sync') return await sync(rest)
     if (command === 'ui' || command === undefined || command.startsWith('--')) return await ui(command === 'ui' ? rest : args)
     throw new Error(`Unknown command: ${command}\n${usage}`)
   } catch (error) {

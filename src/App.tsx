@@ -205,7 +205,7 @@ export default function App() {
         <div className="nav-group"><h2>{t.workspace}</h2>{workspacePages.map(([id, Icon]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17} />{t[id]}</button>)}</div>
         <div className="nav-group"><h2>{t.library}</h2>{libraryPages.map(([id, Icon]) => <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17} />{t[id]}</button>)}</div>
       </nav>
-      <div className="sidebar-footer"><div className="privacy"><span className="privacy-icon"><ShieldCheck size={18} /></span><div><strong>{t.local}</strong><small>{t.privacy}</small></div></div><div className="sidebar-version"><span>MCPAtlas</span><span>v2.0.0</span></div></div>
+      <div className="sidebar-footer"><div className="privacy"><span className="privacy-icon"><ShieldCheck size={18} /></span><div><strong>{t.local}</strong><small>{t.privacy}</small></div></div><div className="sidebar-version"><span>MCPAtlas</span><span>v2.1.0</span></div></div>
     </aside>
     <div className="main-shell">
       <header className="topbar">
@@ -277,6 +277,13 @@ export default function App() {
                 <strong>{example.title}</strong><p>{example.description[langIndex]}</p><div className="tag-row"><span>{example.tags[0].split(' ')[0]} {t.servers}</span><span className={index === 0 ? 'tag-amber' : ''}>{index === 0 ? t.secretDemo : index === 2 ? t.localStdio : example.tags[1]}</span></div>
               </button>
             })}</div>
+          </section>
+          <section className="cli-examples">
+            <div className="section-heading"><Terminal size={19} /><h2>{t.cliCommands}</h2></div>
+            <div className="panel cli-snippets">
+              {['npx @brunnojob/mcpatlas', 'npx @brunnojob/mcpatlas check', 'npx @brunnojob/mcpatlas convert mcp.json --to codex'].map(command =>
+                <div key={command} className="cli-snippet"><code>{command}</code><CopyButton value={command} copy={copy} t={t} /></div>)}
+            </div>
           </section>
         </>}
 
